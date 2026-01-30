@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enregistreur Podcast Multi-Caméras</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .controls {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 15px 30px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #f56565;
+            color: white;
+        }
+
+        .btn-success {
+            background: #48bb78;
+            color: white;
+        }
+
+        .btn-info {
+            background: #4299e1;
+            color: white;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .status {
+            padding: 15px;
+            background: #f7fafc;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .status-item:last-child {
+            border-bottom: none;
+        }
+
+        .status-label {
+            font-weight: 600;
+            color: #2d3748;
+        }
+
+        .status-value {
+            color: #4a5568;
+        }
+
+        .recording-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            background: #f56565;
+            border-radius: 50%;
+            margin-left: 8px;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .video-container {
+            position: relative;
+            background: black;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            aspect-ratio: 16/9;
+            max-height: 70vh;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .fade-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: black;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease-in-out;
+            z-index: 10;
+        }
+
+        .fade-overlay.active {
+            opacity: 1;
+        }
+
+        .keyboard-help {
+            background: #edf2f7;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+
+        .keyboard-help h3 {
+            color: #2d3748;
+            margin-bottom: 10px;
+        }
+
+        .key-binding {
+            display: inline-block;
+            background: #4a5568;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 4px;
+            margin-right: 10px;
+            font-family: monospace;
+            font-weight: 600;
+        }
+
+        .help-item {
+            padding: 8px 0;
+            color: #4a5568;
+        }
+
+        .camera-label {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: 600;
+            z-index: 5;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎙️ Enregistreur Podcast Multi-Caméras</h1>
+        
+        <div class="controls">
+            <div class="button-group">
+                <button class="btn-primary" id="setupBtn">🎥 Configurer les Caméras</button>
+                <button class="btn-success" id="startBtn" disabled>⏺️ Démarrer l'Enregistrement</button>
+                <button class="btn-danger" id="stopBtn" disabled>⏹️ Arrêter l'Enregistrement</button>
+                <button class="btn-info" id="downloadVideoBtn" disabled>📥 Télécharger Vidéo</button>
+                <button class="btn-info" id="downloadAudioBtn" disabled>🎵 Télécharger Audio</button>
+            </div>
+
+            <div class="status">
+                <div class="status-item">
+                    <span class="status-label">État :</span>
+                    <span class="status-value" id="statusText">Prêt à configurer</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Caméra active :</span>
+                    <span class="status-value" id="activeCamera">Aucune</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Durée :</span>
+                    <span class="status-value" id="duration">00:00:00</span>
+                </div>
+            </div>
+
+            <div class="keyboard-help">
+                <h3>⌨️ Raccourcis clavier :</h3>
+                <div class="help-item">
+                    <span class="key-binding">A</span> Caméra PC (webcam)
+                </div>
+                <div class="help-item">
+                    <span class="key-binding">Z</span> Caméra Portable
+                </div>
+                <div class="help-item">
+                    <span class="key-binding">E</span> Capturer l'écran du navigateur
+                </div>
+            </div>
+        </div>
+
+        <div class="video-container">
+            <div class="fade-overlay" id="fadeOverlay"></div>
+            <div class="camera-label" id="cameraLabel">Caméra non active</div>
+            <video id="preview" autoplay muted playsinline></video>
+        </div>
+    </div>
+
+    <script>
+        let pcWebcamStream = null;
+        let mobileStream = null;
+        let screenStream = null;
+        let audioStream = null;
+        let currentStream = null;
+        
+        let videoRecorder = null;
+        let audioRecorder = null;
+        let videoChunks = [];
+        let audioChunks = [];
+        
+        let isRecording = false;
+        let startTime = null;
+        let timerInterval = null;
+        let isTransitioning = false;
+
+        const preview = document.getElementById('preview');
+        const fadeOverlay = document.getElementById('fadeOverlay');
+        const cameraLabel = document.getElementById('cameraLabel');
+        const statusText = document.getElementById('statusText');
+        const activeCamera = document.getElementById('activeCamera');
+        const durationDisplay = document.getElementById('duration');
+        
+        const setupBtn = document.getElementById('setupBtn');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const downloadVideoBtn = document.getElementById('downloadVideoBtn');
+        const downloadAudioBtn = document.getElementById('downloadAudioBtn');
+
+        // Configuration des caméras et audio
+        setupBtn.addEventListener('click', async () => {
+            try {
+                statusText.textContent = 'Configuration en cours...';
+                
+                // ÉTAPE 1 : D'abord capturer l'audio
+                try {
+                    audioStream = await navigator.mediaDevices.getUserMedia({
+                        audio: {
+                            echoCancellation: true,
+                            noiseSuppression: true,
+                            autoGainControl: true
+                        },
+                        video: false
+                    });
+                    console.log('✅ Audio capturé');
+                } catch (audioError) {
+                    console.error('Erreur audio:', audioError);
+                    alert('Veuillez autoriser le microphone dans votre navigateur');
+                    throw audioError;
+                }
+                
+                // ÉTAPE 2 : Capturer la webcam du PC
+                try {
+                    pcWebcamStream = await navigator.mediaDevices.getUserMedia({
+                        video: { 
+                            width: { ideal: 1920 },
+                            height: { ideal: 1080 }
+                        },
+                        audio: false
+                    });
+                    console.log('✅ Webcam PC capturée');
+                } catch (videoError) {
+                    console.error('Erreur vidéo PC:', videoError);
+                    alert('Veuillez autoriser la caméra dans votre navigateur');
+                    throw videoError;
+                }
+                
+                // Afficher la webcam PC par défaut
+                switchCamera(pcWebcamStream, 'Caméra PC (Webcam)');
+                
+                statusText.textContent = 'Configuration réussie ! Utilisez A (PC), Z (Portable), E (Écran)';
+                startBtn.disabled = false;
+                setupBtn.disabled = true;
+                
+                alert('✅ Configuration OK!\n\nPour la caméra portable:\n- Ouvrez cette même page sur votre téléphone\n- Appuyez sur Z pour basculer vers le portable');
+                
+            } catch (error) {
+                console.error('Erreur de configuration:', error);
+                statusText.textContent = 'Erreur de configuration - Vérifiez les permissions';
+                
+                let errorMsg = 'Erreur: ';
+                if (error.name === 'NotAllowedError') {
+                    errorMsg += 'Permission refusée. Cliquez sur le cadenas 🔒 dans la barre d\'adresse et autorisez la caméra et le micro.';
+                } else if (error.name === 'NotFoundError') {
+                    errorMsg += 'Aucune caméra/micro trouvé. Vérifiez vos périphériques.';
+                } else if (error.name === 'NotReadableError') {
+                    errorMsg += 'Caméra déjà utilisée par une autre application.';
+                } else {
+                    errorMsg += error.message;
+                }
+                alert(errorMsg);
+            }
+        });
+
+        // Fonction de changement de caméra avec fondu
+        async function switchCamera(stream, label) {
+            if (isTransitioning) return;
+            isTransitioning = true;
+            
+            // Fondu au noir
+            fadeOverlay.classList.add('active');
+            
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            // Changer la caméra
+            if (preview.srcObject) {
+                preview.srcObject.getTracks().forEach(track => track.stop());
+            }
+            
+            currentStream = stream;
+            preview.srcObject = stream;
+            cameraLabel.textContent = label;
+            activeCamera.textContent = label;
+            
+            // Fondu depuis le noir
+            await new Promise(resolve => setTimeout(resolve, 100));
+            fadeOverlay.classList.remove('active');
+            
+            isTransitioning = false;
+        }
+
+        // Gestion du clavier
+        document.addEventListener('keydown', async (e) => {
+            if (!pcWebcamStream || isTransitioning) return;
+            
+            const key = e.key.toLowerCase();
+            
+            if (key === 'a') {
+                // Caméra PC
+                await switchCamera(pcWebcamStream, 'Caméra PC (Webcam)');
+            } else if (key === 'z') {
+                // Caméra Portable - capture à la demande
+                try {
+                    if (mobileStream) {
+                        mobileStream.getTracks().forEach(track => track.stop());
+                    }
+                    mobileStream = await navigator.mediaDevices.getUserMedia({
+                        video: { 
+                            width: { ideal: 1920 },
+                            height: { ideal: 1080 },
+                            facingMode: 'user'
+                        },
+                        audio: false
+                    });
+                    await switchCamera(mobileStream, 'Caméra Portable');
+                } catch (error) {
+                    console.error('Erreur caméra portable:', error);
+                    alert('Impossible d\'accéder à la caméra portable. Sur mobile, utilisez Chrome ou Safari.');
+                }
+            } else if (key === 'e') {
+                // Capture d'écran
+                try {
+                    if (screenStream) {
+                        screenStream.getTracks().forEach(track => track.stop());
+                    }
+                    screenStream = await navigator.mediaDevices.getDisplayMedia({
+                        video: { 
+                            width: { ideal: 1920 },
+                            height: { ideal: 1080 }
+                        },
+                        audio: false
+                    });
+                    await switchCamera(screenStream, 'Écran du Navigateur');
+                } catch (error) {
+                    console.error('Erreur capture écran:', error);
+                    alert('Capture d\'écran annulée ou impossible');
+                }
+            }
+        });
+
+        // Démarrer l'enregistrement
+        startBtn.addEventListener('click', () => {
+            videoChunks = [];
+            audioChunks = [];
+            
+            // Enregistreur vidéo
+            videoRecorder = new MediaRecorder(currentStream, {
+                mimeType: 'video/webm;codecs=vp9',
+                videoBitsPerSecond: 5000000
+            });
+            
+            videoRecorder.ondataavailable = (e) => {
+                if (e.data.size > 0) {
+                    videoChunks.push(e.data);
+                }
+            };
+            
+            // Enregistreur audio séparé
+            audioRecorder = new MediaRecorder(audioStream, {
+                mimeType: 'audio/webm;codecs=opus'
+            });
+            
+            audioRecorder.ondataavailable = (e) => {
+                if (e.data.size > 0) {
+                    audioChunks.push(e.data);
+                }
+            };
+            
+            videoRecorder.start(100);
+            audioRecorder.start(100);
+            
+            isRecording = true;
+            startTime = Date.now();
+            
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+            statusText.innerHTML = 'Enregistrement en cours <span class="recording-indicator"></span>';
+            
+            // Timer
+            timerInterval = setInterval(updateTimer, 1000);
+        });
+
+        // Arrêter l'enregistrement
+        stopBtn.addEventListener('click', () => {
+            videoRecorder.stop();
+            audioRecorder.stop();
+            
+            isRecording = false;
+            clearInterval(timerInterval);
+            
+            stopBtn.disabled = true;
+            statusText.textContent = 'Enregistrement terminé';
+            
+            videoRecorder.onstop = () => {
+                const videoBlob = new Blob(videoChunks, { type: 'video/webm' });
+                const videoUrl = URL.createObjectURL(videoBlob);
+                downloadVideoBtn.disabled = false;
+                downloadVideoBtn.onclick = () => {
+                    const a = document.createElement('a');
+                    a.href = videoUrl;
+                    a.download = `podcast-video-${Date.now()}.webm`;
+                    a.click();
+                };
+            };
+            
+            audioRecorder.onstop = () => {
+                const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                const audioUrl = URL.createObjectURL(audioBlob);
+                downloadAudioBtn.disabled = false;
+                downloadAudioBtn.onclick = () => {
+                    const a = document.createElement('a');
+                    a.href = audioUrl;
+                    a.download = `podcast-audio-${Date.now()}.webm`;
+                    a.click();
+                };
+            };
+        });
+
+        function updateTimer() {
+            const elapsed = Date.now() - startTime;
+            const hours = Math.floor(elapsed / 3600000);
+            const minutes = Math.floor((elapsed % 3600000) / 60000);
+            const seconds = Math.floor((elapsed % 60000) / 1000);
+            
+            durationDisplay.textContent = 
+                `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+
+        // Nettoyage à la fermeture
+        window.addEventListener('beforeunload', () => {
+            if (pcWebcamStream) pcWebcamStream.getTracks().forEach(track => track.stop());
+            if (mobileStream) mobileStream.getTracks().forEach(track => track.stop());
+            if (screenStream) screenStream.getTracks().forEach(track => track.stop());
+            if (audioStream) audioStream.getTracks().forEach(track => track.stop());
+        });
+    </script>
+</body>
+</html>
